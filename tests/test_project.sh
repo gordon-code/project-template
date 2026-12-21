@@ -100,8 +100,16 @@ pass "just clean"
 
 echo "=== Phase 6: Git hooks + history ==="
 
-[ -f .git/hooks/pre-commit ] || fail "pre-commit hook missing"
-[ -f .git/hooks/commit-msg ] || fail "commit-msg hook missing"
+# prek registers hooks in git config on git >= 2.54 (`prek-managed-<type>`);
+# `git hook list` (git >= 2.54, provided by the devshell) also reports
+# .git/hooks shims as "hook from hookdir".
+for hook_type in pre-commit commit-msg; do
+  hooks="$(nix develop -c git hook list "$hook_type" 2>&1)" || fail "$hook_type hook missing: $hooks"
+  case "$hooks" in
+    *"prek-managed-$hook_type"* | *"hook from hookdir"*) ;;
+    *) fail "$hook_type hook not installed by prek: $hooks" ;;
+  esac
+done
 pass "Git hooks installed"
 nix develop -c cog check >/dev/null 2>&1 || fail "cog check"
 pass "Commit history valid"

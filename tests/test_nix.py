@@ -78,7 +78,17 @@ def test_just_install(generate_with_nix_mutable):
     )
     assert result.returncode == 0, f"just install failed:\n{result.stderr}\n{result.stdout}"
     assert (project / "flake.lock").exists()
-    assert (project / ".git" / "hooks" / "pre-commit").exists()
+    # prek registers hooks in git config on git >= 2.54 (`prek-managed-<type>`);
+    # `git hook list` (git >= 2.54, provided by the devshell) also reports
+    # .git/hooks shims as "hook from hookdir".
+    for hook_type in ("pre-commit", "commit-msg"):
+        hooks = run_in_project(
+            project, ["nix", "develop", "-c", "git", "hook", "list", hook_type], check=False
+        )
+        assert hooks.returncode == 0, f"{hook_type} hook missing:\n{hooks.stderr}"
+        assert f"prek-managed-{hook_type}" in hooks.stdout or "hook from hookdir" in hooks.stdout, (
+            f"{hook_type} hook not installed by prek:\n{hooks.stdout}"
+        )
 
 
 def test_prek_lint_clean(generate_with_nix_mutable):

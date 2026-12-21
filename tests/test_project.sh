@@ -100,8 +100,11 @@ pass "just clean"
 
 echo "=== Phase 6: Git hooks + history ==="
 
-[ -f .git/hooks/pre-commit ] || fail "pre-commit hook missing"
-[ -f .git/hooks/commit-msg ] || fail "commit-msg hook missing"
+# prek registers hooks in git config on git >= 2.54 and writes .git/hooks
+# shims on older git; `git hook list` reports both forms.
+for hook_type in pre-commit commit-msg; do
+  nix develop -c git hook list "$hook_type" >/dev/null 2>&1 || fail "$hook_type hook missing"
+done
 pass "Git hooks installed"
 nix develop -c cog check >/dev/null 2>&1 || fail "cog check"
 pass "Commit history valid"
